@@ -1,11 +1,4 @@
-
-# **README**
-
-## **Project Title**
-
-**Phylogenomic Analysis of Lumpy Skin Disease Virus (LSDV) in South Asia**
-
-
+## **Phylogenomic Analysis of Lumpy Skin Disease Virus (LSDV) in South Asia**
 
 ## **📌 Project Overview**
 
@@ -23,8 +16,6 @@ All whole-genome sequences and metadata were collected from:
 
 **NCBI Virus Database:**
 [https://www.ncbi.nlm.nih.gov/labs/virus/vssi/](https://www.ncbi.nlm.nih.gov/labs/virus/vssi/)
-
-Reference sequences followed **Berman et al. 2023** and related literature.
 
 ---
 
@@ -72,6 +63,6 @@ For questions or collaboration:
 **Basant Saud**
 Graduate Student, Veterinary Pathology
 Email: *saudbasant.vet@gmail.com*
-GitHub: * *
+GitHub: *https://github.com/saudbasant*
 
 ---
