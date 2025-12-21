@@ -1,8 +1,4 @@
-# Ignore large data files in the data/ directory
-data/*.fasta
-data/*.aln
-data/*.fa
-
 # Ignore R history and temporary files
 .Rhistory
 .RData
+.Rproj.user

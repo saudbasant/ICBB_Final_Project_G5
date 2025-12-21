@@ -1,0 +1,434 @@
+---
+title: "ICBB_Final_Project_Group_05"
+format: html
+---
+
+### Project Title: *A Phylogenetic Analysis to Trace the Origin of Lumpy Skin Disease Virus (LSDV) in South Asia*
+
+# A. Sequence Collection
+
+The Whole Genome Sequences and metadata were downloaded from [NCBI Virus](https://www.ncbi.nlm.nih.gov/labs/virus/vssi/#/) database, in my local drive. `https://www.ncbi.nlm.nih.gov/labs/virus/vssi/#/`
+
+45 WGS were found for South Asian countries till date 12.11.2025
+
+| Country    | Seqs |
+|------------|------|
+| Bangladesh | 10   |
+| Bhutan     | 1    |
+| India      | 33   |
+| Pakistan   | 5    |
+
+## Organizing files
+
+#### 1. Making project directory and sub-dir (in your linux environment)
+
+-   `mkdir ICBB_Final_Project_G5`
+
+-   sub-dirs: `mkdir data_raw data_qc metadata scripts`
+
+#### 2. Put all 49 South Asian FASTA files into `data_raw/`
+
+```{bash}
+cp /mnt/j/Trainings/SFD/ICBB_fall25/Final_project/data/fasta/*.fasta data_raw/
+```
+
+#### 2. Combine all .fasta files
+
+-   `cat data_raw/*.fasta > data_raw/LSDV_SouthAsia_raw.fasta`
+
+#### 3. Put all metadata file (.csv) to `metadata/`
+
+```{bash}
+(genomics) saudb@saudlab:~/ICBB_Final_Project_G5/metadata$ cp /mnt/j/Trainings/SFD/ICBB_fall25/Final_project/data/fasta/South_asia_metadata.csv .
+```
+
+#### Reference Sequences
+
+-   Reference sequences were selected following [Breman *et al*., 2023](https://doi.org/10.3390/%20v15071471).
+
+-   Selected reference sequence accession numbers: NC_004003.1 NC_004002.1 KX764643.1 KX764645.1 KX764644.1 MW435866.1 MN636843.1 KX683219.1 NC003027.1 KX894508.1 MH893760.2 MN642592.1 AF409137.1 MT007950.1
+
+-   **Ref seqs and respective metadata were acquired using command line:** using `curl` (+ `jq` for metadata)
+
+-   Install `jq` first (for JSON parsing):
+
+    ```{bash}
+    sudo apt update
+    sudo apt install jq
+    ```
+
+-   In `~/ICBB_Final_Project_G5/scripts/`, create this file:
+
+```{bash}
+nano download_refseqs_curl.sh
+```
+
+-   Paste following bash script in the nano editor:
+
+```{{bash}}
+#!/bin/bash
+
+accessions=(
+NC_004003.1
+NC_004002.1
+KX764643.1
+KX763645.1
+KX764644.1
+MW435866.1
+MN636843.1
+KX683219.1
+NC_003027.1
+KX894508.1
+MH893760.2
+MN642592.1
+AF409137.1
+MT007950.1
+)
+
+FA_FILE="refseqs.fasta"
+META_FILE="refseqs_metadata.tsv"
+
+rm -f "$FA_FILE" "$META_FILE"
+echo -e "Accession\tOrganism\tCountry\tCollectionDate\tLength" > "$META_FILE"
+
+for acc in "${accessions[@]}"; do
+    echo "[+] Downloading FASTA for $acc"
+    curl -s "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nucleotide&id=${acc}&rettype=fasta&retmode=text" \
+        >> "$FA_FILE"
+
+    echo "[+] Fetching metadata for $acc"
+    curl -s "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=nucleotide&id=${acc}&retmode=json" \
+        | jq -r '.result | to_entries[] | select(.key!="uids") 
+          | [.value.accessionversion,
+             .value.organism,
+             (.value.country // "NA"),
+             (.value.collectiondate // "NA"),
+             .value.slen] | @tsv' \
+        >> "$META_FILE"
+done
+
+echo "Done. FASTA → $FA_FILE, metadata → $META_FILE"
+
+```
+
+Save and exit: Ctrl + O \> Enter \> Ctrl + X.
+
+-   **Make it executable once:**
+
+    ```{bash}
+    chmod +x download_refseqs_curl.sh
+    ```
+
+-   Run it:
+
+    ```{bash}
+    ./download_refseqs_curl.sh
+    ```
+
+-   At the end, refseqs.fasta, and refseqs_metadata.tsv are created in scripts folder.
+
+-   **Check the headers of the downloaded sequences**
+
+    ```{bash}
+    seqkit seq -n refseqs.fasta
+    ```
+
+-   Now, move refseqs.fasta to data_raw folder and refseqs_metadata.tsv to metadata folder
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/scripts$ mv refseqs.fasta ../data_raw/
+
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/scripts$ mv refseqs_metadata.tsv ../metadata/
+    ```
+
+-   Rename refseqs.fasta to refseqs_raw.fasta
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ mv refseqs.fasta refseqs_raw.fasta
+    ```
+
+    # B. Quality Control
+
+-   Install QC tool (seqkit)
+
+    ```{bash}
+    sudo apt update #Updates all previous installs
+    sudo apt install seqkit #Installs seqkit
+
+    # if apt version too old:
+    # wget https://github.com/shenwei356/seqkit/releases/download/v2.4.0/seqkit_linux_amd64.tar.gz
+    # tar -xvf seqkit_linux_amd64.tar.gz && sudo mv seqkit /usr/local/bin/
+
+    ```
+
+-   Navigate to your data_raw folder \> Generate length stats
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ seqkit stats LSDV_SouthAsia_raw.fasta > ../data_qc/qc_SA_lengths.txt
+
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ seqkit stats refseqs_raw.fasta > ../data_qc/qc_REF_lengths.txt
+
+
+    ```
+
+-   **Compute N content (keep \<3% ideally)**
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ seqkit fx2tab -n -s LSDV_SouthAsia_raw.fasta \
+    | awk -F'\t' '{n=gsub(/N/,"",$2); printf "%s,%d,%.5f\n",$1,n,n/length($2)}' \
+    > ../data_qc/qc_SA_Nrate.csv
+
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ seqkit fx2tab -n -s refseqs_raw.fasta | awk -F'\t' '{n=gsub(/N/,"",$2); printf "%s,%d,%.5f\n",$1,n,n/length($2)}' > ../data_qc/qc_REF_Nrate.csv
+
+
+    ```
+
+-   **QC report**
+
+    | Dataset                | Count | Avg length | Min–Max              | N-rate   |
+    |------------------------|-------|------------|----------------------|----------|
+    | **South Asia genomes** | 49    | \~148.8 kb | **86.8 kb – 151 kb** | **0% N** |
+    | **Reference genomes**  | 13    | \~150.4 kb | 149.6–150.8 kb       | **0% N** |
+
+    All refseqs are \~150 kb (expected LSDV genome length).
+
+    South Asian strains: Min length = **86,807 bp**, far below expected 149–152 kb.
+
+-   Identify short genomes in SouthAsia dataset
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ seqkit fx2tab -n -l LSDV_SouthAsia_raw.fasta | awk '$NF < 145000'
+
+
+    #Output
+    PP034673.1 |UNVERIFIED: Lumpy skin disease virus isolate Maharashtra_2022_04, complete genome   86807
+    OR602866.1 |Lumpy skin disease virus isolate LSDV Karnataka 2020 (1), complete genome   140909
+    OK422494.1 |Lumpy skin disease virus isolate LSDV/Cattle/India/2019/Ranchi-1/P50, complete genome       139051
+
+    ```
+
+-   **Remove the shorter sequence**
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ seqkit grep -v -p "PP034673.1" -p "OR602866.1" -p "OK422494.1" \LSDV_SouthAsia_raw.fasta > SouthAsia_filtered.fasta
+
+
+    #Verify the removl by following commands
+    seqkit stats SouthAsia_filtered.fasta
+    seqkit fx2tab -n -l SouthAsia_filtered.fasta | awk '$NF < 145000'
+    ```
+
+-   **Merge both .fasta files**
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ cat SouthAsia_filtered.fasta refseqs_raw.fasta > LSDV_merged.fasta
+
+    ```
+
+-   **Clean FASTA headers (use only accession ID)**
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ seqkit replace -p "\s.*" -r "" LSDV_merged.fasta > LSDV_merged_clean.fasta
+
+    ```
+
+-   **Remove deleted (3 short seqs from south asian dataset) sequences from metadata**
+
+    ```{bash}
+    grep -v -E "PP034673.1|OR602866.1|OK422494.1" South_asia_metadata.csv > SouthAsia_metadata_clean.csv
+
+    #Verify count reduction
+    wc -l South_asia_metadata.csv SouthAsia_metadata_clean.csv
+    ```
+
+    ### Metadata management
+
+-   Since, downloaded metadata of reference sequences was not consistent, I created `refseqs_metadata.csv` in local drive and copied to /metadata directory.
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/metadata$ cp /mnt/j/Trainings/SFD/ICBB_fall25/Final_project/data/fasta/refseqs_metadata.csv .
+    ```
+
+-   Now, I have metadata file with equal column numbers and same column names. **Merge** the metadata files in one.
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/metadata$ (head -n 1 SouthAsia_metadata_clean.csv && tail -n +2 SouthAsia_metadata_clean.csv && tail -n +2 refseqs_metadata.csv) > metadata_merged.csv
+    ```
+
+## C. Multiple Sequence Alignment (MAFFT)
+
+1.  **Install MAFFT**
+
+    ```{bash}
+    sudo apt update
+    sudo apt install mafft
+
+    #This isntalled older version:
+    # mafft --version
+    # v7.505 (2022/Apr/10)
+
+    #So, I Installed latest version (v7.526 (2024/Apr/26) using conda
+    sudo apt remove mafft          # optional cleanup
+    mamba install mafft            # brings it into environment
+
+    ```
+
+2.  **Align the sequences**
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ mafft --auto LSDV_merged_clean.fasta > LSDV_aligned.fasta
+
+    #Alignment took 1 hr time. Following is the message
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ mafft --auto LSDV_merged_clean.fasta > LSDV_aligned.fasta
+    nthread = 0
+    nthreadpair = 0
+    nthreadtb = 0
+    ppenalty_ex = 0
+    stacksize: 8192 kb
+    generating a scoring matrix for nucleotide (dist=200) ... done
+    Gap Penalty = -1.53, +0.00, +0.00
+
+
+
+    Making a distance matrix ..
+
+    There are 1055 ambiguous characters.
+        1 / 60
+    done.
+
+    Constructing a UPGMA tree (efffree=0) ...
+       50 / 60
+    done.
+
+    Progressive alignment 1/2...
+    STEP     1 / 59
+    len1=150598, len2=150598, Switching to the memsave mode
+    STEP    52 / 59 mDP 00985 / 00985
+    Reallocating..done. *alloclen = 303547
+    STEP    58 / 59 mDP 00876 / 00876
+    Reallocating..done. *alloclen = 306902
+    STEP    59 / 59 mDP 00001 / 00001
+    done.
+
+    Making a distance matrix from msa..
+        0 / 60
+    done.
+
+    Constructing a UPGMA tree (efffree=1) ...
+       50 / 60
+    done.
+
+    Progressive alignment 2/2...
+    STEP     1 / 59
+    len1=150598, len2=150598, Switching to the memsave mode
+    STEP    50 / 59 mDP 00984 / 00984
+    Reallocating..done. *alloclen = 303526
+    STEP    58 / 59 mDP 00843 / 00843
+    Reallocating..done. *alloclen = 306897
+    STEP    59 / 59 mDP 00001 / 00001
+    done.
+
+    disttbfast (nuc) Version 7.526
+    alg=M, model=DNA200 (2), 1.53 (4.59), -0.00 (-0.00), noshift, amax=0.0
+    0 thread(s)
+
+
+    Strategy:
+     FFT-NS-2 (Fast but rough)
+     Progressive method (guide trees were built 2 times.)
+
+    If unsure which option to use, try 'mafft --auto input > output'.
+    For more information, see 'mafft --help', 'mafft --man' and the mafft page.
+
+    The default gap scoring scheme has been changed in version 7.110 (2013 Oct).
+    It tends to insert more gaps into gap-rich regions than previous versions.
+    To disable this change, add the --leavegappyregion option.
+
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ 
+    ```
+
+    ## D. Trim the alignment (clean noisy columns)
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/data_raw$ trimal -in LSDV_aligned.fasta -out LSDV_trimmed.fasta -automated1
+
+    #I moved the  LSDV_trimmed.fasta file to new directory named aligned_data/
+
+    ```
+
+    ## E. Build the Maximum Likelihood tree with IQ-TREE
+
+    ```{bash}
+    (genomics) saudb@saudlab:~/ICBB_Final_Project_G5/aligned_data$ iqtree -s LSDV_trimmed.fasta -m MFP -bb 1000 -alrt 1000 -nt AUTO
+
+    #Tree is generated.
+    ```
+
+    ## F. Visualize the tree
+
+    The `LSDV_trimmed.fasta.treefile` generated was utilized to visulaize the tree using [iTOL](https://itol.embl.de/).
+
+    ## G. Genetic Distance Calculation
+
+    #### 1. Choose main reference
+
+    **NC_003027.1** as the “field reference”
+
+    #### 2. Make sure reference is first in the alignment
+
+    ```{bash}
+    # Put NC_003027.1 first, keep others after it
+    seqkit grep -p NC_003027.1 LSDV_trimmed.fasta > ref_first.fasta
+    seqkit grep -v -p NC_003027.1 LSDV_trimmed.fasta >> ref_first.fasta
+    ```
+
+#### 3. Pairwise Genetic Distance Calculated in R
+
+```{r}
+#Install packages
+if(!require(pacman)) install.packages("pacman")
+pacman::p_load(tidyverse,
+               here,
+               ape)
+
+#Import alignment
+aln <- read.dna(here("SNP/ref_first.fasta"),
+                format = "fasta")
+
+#Import metadata
+meta <- read_csv(here("tree_files/metadata_merged.csv"))
+
+#Define regional categories
+meta <- meta |>
+  mutate(
+    Region = case_when(
+      Country %in% c("BD","IND","PAK","BH") ~ "SouthAsia",
+      Country %in% c("ISR","KAZ","RUS","NAM","KEN","RSA","TRK") ~ "Reference",
+      TRUE ~ "Other"
+    )
+  )
+
+
+#Compute distance matrix
+dist_mat <- dist.dna(aln, model = "raw", pairwise.deletion = TRUE)
+
+
+#Summaries within/between categories
+
+## Match row/colnames to metadata:
+ids <- rownames(as.matrix(dist_mat))
+meta <- meta |> filter(Accession %in% ids)
+
+## Helper to get mean distance between two sets
+mean_dist_between <- function(group1, group2) {
+  i1 <- meta$Accession[meta$Region == group1]
+  i2 <- meta$Accession[meta$Region == group2]
+  m  <- as.matrix(dist_mat)[i1, i2, drop = FALSE]
+  mean(m, na.rm = TRUE)
+}
+##Distance calculation
+within_SA   <- mean_dist_between("SouthAsia", "SouthAsia")
+within_ref  <- mean_dist_between("Reference", "Reference")
+SA_vs_ref   <- mean_dist_between("SouthAsia", "Reference")
+
+```
