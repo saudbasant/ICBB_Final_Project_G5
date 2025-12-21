@@ -1,0 +1,2 @@
+file                      format  type  num_seqs    sum_len  min_len    avg_len  max_len
+LSDV_SouthAsia_raw.fasta  FASTA   DNA         49  7,289,308   86,807  148,761.4  151,130
