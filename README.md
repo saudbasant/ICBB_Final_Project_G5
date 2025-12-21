@@ -1,12 +1,11 @@
----
 
-# **README: Phylogenomic Analysis of Lumpy Skin Disease Virus (LSDV) in South Asia**
+# **README**
 
 ## **Project Title**
 
-**Tracing the Evolutionary Origin of Lumpy Skin Disease Virus (LSDV) in South Asia Using Whole-Genome Phylogenetics**
+**Phylogenomic Analysis of Lumpy Skin Disease Virus (LSDV) in South Asia**
 
----
+
 
 ## **📌 Project Overview**
 
@@ -16,23 +15,7 @@ This project investigates the evolutionary origins and genetic relationships of 
 2. **Whether the regional outbreaks emerged from single or multiple introduction events**
 3. **How divergent the lineages are within South Asia compared to global references**
 
----
 
-## **📁 Directory Structure**
-
-```
-ICBB_Final_Project_G5/
-│
-├── data_raw/             # Raw FASTA files from NCBI + downloaded reference genomes
-├── data_qc/              # Length QC, N-content QC, filtering logs
-├── metadata/             # South Asia metadata, reference metadata, merged metadata
-├── aligned_data/         # MAFFT alignment and trimAl output
-├── tree_files/           # IQ-TREE outputs (.treefile, .contree, bootstrap)
-├── scripts/              # Bash and R scripts used in analysis
-└── results/              # Figures (phylogenetic tree, distance tables, heatmaps)
-```
-
----
 
 ## **🧬 Data Sources**
 
